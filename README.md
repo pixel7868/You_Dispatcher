@@ -2,7 +2,7 @@
 
 You_Dispatcher 是一个规划中的 Gitea 原生本地调度器，用于把已准备好的 Gitea Issues 分配给本地 Claude 和 Codex CLI 运行时。
 
-核心规则：**Gitea Issues 是唯一的任务事实来源**。Dispatcher 只负责调度、本地运行时启动、运行监督、本地 worktree 管理和运行状态观察。它不替代 Gitea，不编辑 issue 内容，也不维护持久化任务数据库。
+核心规则：**Gitea Issues 是唯一的任务事实来源**。Dispatcher 只负责调度、本地运行时启动、运行监督和运行状态观察。branch/worktree 新建由被派发的 agent runtime 负责。它不替代 Gitea，不编辑 issue 内容，也不维护持久化任务数据库。
 
 ## 当前状态
 
@@ -12,13 +12,13 @@ You_Dispatcher 是一个规划中的 Gitea 原生本地调度器，用于把已�
 
 - [PRD #1：实现 Gitea 原生本地 CLI issue 调度器](https://github.com/pixel7868/You_Dispatcher/issues/1)
 - [PRD #2：实现本地 Claude/Codex CLI runtime dispatcher](https://github.com/pixel7868/You_Dispatcher/issues/2)
-- [PRD #3：每次 Dispatch Attempt 使用独立 branch 和 worktree](https://github.com/pixel7868/You_Dispatcher/issues/3)
+- [PRD #3：agent runtime 负责 branch 和 worktree](https://github.com/pixel7868/You_Dispatcher/issues/3)
 - [PRD #4：实现 localhost Web UI 观察界面](https://github.com/pixel7868/You_Dispatcher/issues/4)
 
 ## 目标
 
 - 轮询 Gitea Issues 并选择可调度任务。
-- 从隔离 worktree 启动本地 Claude/Codex CLI runtime。
+- 启动本地 Claude/Codex CLI runtime，由 runtime 自己创建需要的 branch/worktree。
 - 将 runtime 和 attempt 状态仅保存在内存中。
 - 使用 Gitea labels 作为持久化协调机制。
 - 监督本地 runtime 活动，并重新调度停滞的 attempts。
@@ -81,16 +81,16 @@ Dispatcher 使用 `asyncio.create_subprocess_exec` 直接启动 CLI。它不触�
 
 ## Worktree 模型
 
-每个 Dispatch Attempt 都会从最新 `origin/master` 创建全新的 branch 和 worktree。
+Dispatcher 不创建 branch 或 worktree。每个 Dispatch Attempt 只启动一个本地 CLI runtime；runtime 根据自身 prompt/template 决定如何从最新 `origin/master` 创建 branch/worktree。
 
 | 项目 | 规则 |
 |---|---|
-| branch | `agent/issue-<number>-attempt-<n>-<agent>` |
-| worktree | `<dispatcher_home>/worktrees/<repo>/issue-<number>/attempt-<n>-<agent>` |
-| redispatch | 始终创建新的 branch 和 worktree |
-| old attempts | V1 保留用于调试 |
+| dispatcher | 传递 issue/repo/attempt/runtime 上下文 |
+| agent runtime | 负责创建和管理 branch/worktree |
+| redispatch | 启动新的 CLI attempt；workspace 策略仍归 agent |
+| cleanup | V1 不由 dispatcher 管理 |
 
-这可以避免停滞或失败的 attempt 污染后续 attempt。
+这让 dispatcher 保持调度职责，workspace 策略可通过 Claude/Codex 各自模板演进。
 
 ## Web UI
 
@@ -163,9 +163,6 @@ scheduler:
 runtime_suspension:
   default_quota_suspend_hours: 5
 
-worktree:
-  root: "./worktrees"
-
 ui:
   enabled: true
   host: "127.0.0.1"
@@ -207,7 +204,7 @@ runtimes:
 - [Design](docs/DESIGN.md)
 - [ADR 0001：Gitea Issues as source of truth](docs/adr/0001-gitea-issues-source-of-truth.md)
 - [ADR 0002：Local CLI dispatcher](docs/adr/0002-local-cli-dispatcher.md)
-- [ADR 0003：Fresh worktree per attempt](docs/adr/0003-fresh-worktree-per-attempt.md)
+- [ADR 0003：Agent-owned branch/worktree](docs/adr/0003-fresh-worktree-per-attempt.md)
 - [ADR 0004：Web UI as observation surface](docs/adr/0004-web-ui-observation-surface.md)
 
 ## 实现 Issues

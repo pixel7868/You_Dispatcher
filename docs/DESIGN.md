@@ -17,6 +17,7 @@ Gitea Issue is the only task source of truth. Dispatcher handles scheduling and 
 - Write issue comments.
 - Edit issue title/body.
 - Edit non-`agent:*` labels.
+- Create or manage agent branch/worktree.
 
 ## Labels
 
@@ -137,9 +138,9 @@ count(agent:assigned + agent:running) < max_assigned_tasks
 8. Confirm issue is still a candidate.
 9. Set `agent:assigned`.
 10. Re-read and confirm `agent:assigned`.
-11. Create fresh branch and worktree from latest `origin/master`.
-12. Render runtime-specific prompt template.
-13. Start configured local CLI in worktree cwd.
+11. Render runtime-specific prompt template.
+12. Start configured local CLI in configured dispatch cwd.
+13. Agent runtime creates any branch/worktree it needs.
 14. Store attempt state in memory.
 15. Wait 5 minutes.
 16. If issue label becomes `agent:running` or `agent:done`, dispatch is accepted.
@@ -147,15 +148,14 @@ count(agent:assigned + agent:running) < max_assigned_tasks
 
 ## Branch And Worktree
 
-Every dispatch attempt creates a fresh branch and worktree.
+Dispatcher does not create branches or worktrees. Branch/worktree creation belongs to the assigned agent runtime and its prompt template.
 
 | Item | Rule |
 |---|---|
-| base | latest `origin/master` |
-| branch | `agent/issue-<number>-attempt-<n>-<agent>` |
-| worktree | `<dispatcher_home>/worktrees/<repo>/issue-<number>/attempt-<n>-<agent>` |
-| redispatch | always new branch + new worktree |
-| old attempts | keep for debug; later GC |
+| dispatcher responsibility | pass issue/repo/attempt/runtime context to CLI |
+| agent responsibility | create fresh branch/worktree from latest `origin/master` if needed |
+| redispatch | starts a new CLI attempt; agent owns new workspace choice |
+| old attempts | dispatcher keeps process/log state only; workspace cleanup is outside dispatcher v1 |
 
 ## Redispatch
 
@@ -177,7 +177,7 @@ Dispatcher supervises dispatched processes every 1 hour.
 
 - stdout/stderr non-empty output
 - Gitea label update
-- worktree file change or git diff change
+- agent-reported workspace/file/git activity, if exposed
 - CLI structured event, if available
 
 Rules:
@@ -294,7 +294,7 @@ Pages:
 |---|---|
 | Dashboard | capacity, queue, assigned/running, suspended runtimes, last poll/error |
 | Queue | candidates and skipped reasons |
-| Attempts | current attempts, branch, worktree, pid, activity |
+| Attempts | current attempts, pid, runtime, activity, logs |
 | Runtimes | available/busy/suspended/unavailable |
 | Issue Detail | decision explanation for one issue |
 | Logs | dispatcher log + attempt log tail |
@@ -362,9 +362,6 @@ scheduler:
 
 runtime_suspension:
   default_quota_suspend_hours: 5
-
-worktree:
-  root: "./worktrees"
 
 ui:
   enabled: true

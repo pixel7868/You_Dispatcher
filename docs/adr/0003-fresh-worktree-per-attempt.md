@@ -1,4 +1,4 @@
-# ADR 0003: Fresh Worktree And Branch Per Dispatch Attempt
+# ADR 0003: Agent Owns Branch And Worktree Creation
 
 ## Status
 
@@ -6,15 +6,15 @@ Accepted
 
 ## Context
 
-Redispatch should not reuse polluted state from a failed or stalled attempt.
+Redispatch should not require dispatcher to understand or manage agent workspace details. Branch/worktree policy belongs closer to the agent prompt and runtime behavior than to dispatch scheduling.
 
 ## Decision
 
-Every dispatch attempt creates a fresh branch and worktree from latest `origin/master`.
+Dispatcher does not create branches or worktrees. It starts the selected local CLI runtime and passes issue/repo/attempt context. The assigned agent runtime is responsible for creating any fresh branch/worktree it needs.
 
 ## Consequences
 
-- Strong isolation.
-- Easier debugging per attempt.
-- Higher disk usage.
-- Later GC is required.
+- Dispatcher stays focused on scheduling and supervision.
+- Agent templates can change workspace policy without dispatcher code changes.
+- Dispatcher cannot rely on worktree filesystem changes as a universal activity signal.
+- Workspace cleanup is outside dispatcher v1 unless a future runtime contract reports workspace paths.
