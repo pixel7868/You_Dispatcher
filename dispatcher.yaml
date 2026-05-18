@@ -1,0 +1,46 @@
+gitea:
+  base_url: "http://localhost:3000"
+  owner: "owner"
+  repo: "repo"
+  token_env: "GITEA_TOKEN"
+
+dispatch:
+  single_agent: true
+  single_agent_type: codex
+  multi_agent_strategy: round_robin
+  max_assigned_tasks: 2
+  dispatch_timeout_minutes: 5
+  max_dispatch_attempts: 2
+
+scheduler:
+  mode: daemon
+  poll_interval_seconds: 30
+  assignment_timeout_minutes: 5
+  supervision_interval_minutes: 60
+  api_error_backoff_seconds: 60
+  max_api_error_backoff_seconds: 300
+
+runtime_suspension:
+  default_quota_suspend_hours: 5
+
+worktree:
+  root: "./worktrees"
+
+ui:
+  enabled: true
+  host: "127.0.0.1"
+  port: 8765
+  refresh_interval_seconds: 2
+
+runtimes:
+  claude:
+    command: "claude"
+    args: []
+    prompt_template_path: "./prompt_templates/claude.md"
+    prompt_mode: "stdin"
+
+  codex:
+    command: "codex"
+    args: ["-"]
+    prompt_template_path: "./prompt_templates/codex.md"
+    prompt_mode: "stdin"
